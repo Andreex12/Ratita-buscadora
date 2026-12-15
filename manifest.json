@@ -1,0 +1,12 @@
+{
+  "name": "Ratita Buscadora",
+  "short_name": "Ratita",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#7d1212",
+  "theme_color": "#7d1212",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

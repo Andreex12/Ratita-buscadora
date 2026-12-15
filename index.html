@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang='es'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>
+<meta name='apple-mobile-web-app-capable' content='yes'>
+<meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'>
+<meta name='apple-mobile-web-app-title' content='Ratita Buscadora'>
+<meta name='theme-color' content='#7d1212'>
+<link rel='manifest' href='manifest.json'>
+<link rel='apple-touch-icon' href='icon.svg'>
+<link rel='icon' href='icon.svg' type='image/svg+xml'>
+<title>Ratita Buscadora</title>
+<style>
+  :root { --noise: url('data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22%3E%3Cfilter id=%22n%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.8%22 numOctaves=%222%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23n)%22/%3E%3C/svg%3E'); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: -apple-system, 'SF Pro Display', Helvetica, Arial, sans-serif; color: #fff; background: #7d1212; }
+  .hidden { display: none !important; }
+
+  /* ---------- Pared del contenedor ---------- */
+  .wall { position: fixed; inset: 0; z-index: -1;
+    background:
+      var(--noise),
+      linear-gradient(180deg, rgba(0,0,0,.4) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 72%, rgba(70,28,6,.55) 100%),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.38) 0, rgba(255,255,255,.14) 4px, rgba(255,255,255,.26) 8px, rgba(0,0,0,.22) 14px, rgba(0,0,0,.38) 18px),
+      linear-gradient(180deg, #c9392d, #9b1b15); }
+  .wall::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0,0,0,.45) 100%); }
+  .rail { height: calc(22px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top);
+    background: radial-gradient(circle at 14px 50%, #e8e8e8 0 2.5px, #555 3.5px, transparent 4.5px) 0 0 / 28px 100% repeat-x, linear-gradient(180deg, #8a8f98, #4b5058 60%, #2d3036);
+    box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+
+  .page { max-width: 640px; margin: 0 auto; padding: 0 14px 150px; }
+
+  /* ---------- Cabecera ---------- */
+  header { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 34px 0 6px; }
+  .idtag { position: absolute; top: 10px; right: 0; font: 10px ui-monospace, Menlo, monospace; letter-spacing: 2px; color: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.35); padding: 2px 6px; border-radius: 3px; }
+  .logo { width: 74px; height: 74px; flex: none; filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); }
+  h1 { margin: 0; font: 900 31px/0.98 'Arial Black', Impact, sans-serif; text-transform: uppercase; letter-spacing: 1px; color: #fff6e0; text-shadow: 0 2px 0 rgba(0,0,0,.35), 0 0 14px rgba(255,255,255,.12); }
+
+  /* ---------- Cartel publicitario pintado ---------- */
+  .ad { position: relative; margin: 16px 0; padding: 12px 14px; border-radius: 8px; display: flex; align-items: center; gap: 12px; color: #7d1212; overflow: hidden;
+    background: var(--noise), linear-gradient(135deg, #fbf3dc, #e6d6a8); background-blend-mode: multiply;
+    box-shadow: 0 0 0 3px rgba(255,255,255,.2), 0 10px 20px rgba(0,0,0,.45); transform: rotate(-.7deg); }
+  .ad .truck { font-size: 38px; line-height: 1; }
+  .ad .brand { font: 900 22px/1 'Arial Black', Impact, sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+  .ad .slogan { font-size: 12.5px; color: #1a2a6c; font-weight: 600; margin-top: 4px; }
+  .ad .small { font: 9px ui-monospace, Menlo, monospace; letter-spacing: 2px; color: #7d1212; opacity: .7; margin-top: 4px; text-transform: uppercase; }
+  .ad::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.35) 50%, transparent 60%); }
+
+  /* ---------- Progreso ---------- */
+  .progress { margin: 14px 0 14px; padding: 12px 14px; border-radius: 16px; background: rgba(25,0,0,.38); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .ptxt { display: flex; justify-content: space-between; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+  .bar { height: 10px; border-radius: 6px; background: rgba(0,0,0,.45); overflow: hidden; }
+  #barfill, .bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #ffd400, #ff9d00); box-shadow: 0 0 10px rgba(255,200,0,.7); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+
+  /* ---------- Pestañas ---------- */
+  .tabs { display: flex; padding: 4px; border-radius: 16px; background: rgba(25,0,0,.4); border: 1px solid rgba(255,255,255,.18); margin-bottom: 14px; }
+  .tabs button { flex: 1; padding: 11px; border: none; background: transparent; color: #fff; font-size: 15px; font-weight: 700; border-radius: 12px; }
+  .tabs button.on { background: #fff; color: #7d1212; }
+  .tabs b { font-size: 12px; background: rgba(0,0,0,.3); padding: 2px 7px; border-radius: 10px; margin-left: 4px; }
+  .tabs button.on b { background: #7d1212; color: #fff; }
+
+  /* ---------- Filtros ---------- */
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip, .tog { flex: none; padding: 9px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,.3); background: rgba(25,0,0,.45); color: #fff; font-size: 14px; font-weight: 600; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .chip.on { background: #fff; color: #7d1212; border-color: #fff; }
+  .tog { margin-bottom: 12px; }
+  .tog.on { background: #ffd400; color: #5a1a00; border-color: #ffd400; }
+  .catinfo { margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: rgba(25,0,0,.38); border: 1px solid rgba(255,255,255,.18); }
+  .catinfo .ctitle { font-weight: 800; font-size: 16px; margin-bottom: 8px; }
+  .catinfo .cdesc { font-size: 12.5px; opacity: .85; margin-top: 8px; }
+  .empty { text-align: center; font-size: 16px; font-weight: 700; padding: 30px 10px; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+
+  /* ---------- Matrículas ---------- */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; }
+  .plate { position: relative; display: flex; height: 66px; border-radius: 10px; overflow: hidden; background: linear-gradient(180deg, #ffffff, #e6e9ef); border: 2.5px solid #14161c; box-shadow: 0 7px 12px rgba(0,0,0,.5), inset 0 0 0 2px #fff; }
+  .plate::after { content: ''; position: absolute; right: 6px; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: #9aa0ab; box-shadow: 0 46px 0 #9aa0ab; }
+  .eu { width: 31px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6px 0 5px; background: linear-gradient(180deg, #0a3fb5, #002277); color: #fff; }
+  .eu svg { width: 21px; height: 21px; }
+  .eu span { font-size: 10px; font-weight: 800; letter-spacing: .5px; }
+  .code { flex: 1; display: flex; align-items: center; justify-content: center; font: 800 32px 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif; letter-spacing: 3px; color: #101216; text-shadow: 0 1px 0 #fff, 0 -1px 0 rgba(0,0,0,.12); }
+  .plate.missing { filter: grayscale(1) brightness(.7) contrast(.9); opacity: .5; box-shadow: none; }
+  .cell.seen { cursor: pointer; }
+  .cell.seen:active .plate { transform: scale(.97); }
+  .cell.fresh .plate { animation: pop .6s cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .name { text-align: center; font-size: 12px; font-weight: 600; margin: 7px 0 0; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  .stencil { text-align: center; margin-top: 30px; font: 10px ui-monospace, Menlo, monospace; letter-spacing: 2px; color: rgba(255,255,255,.5); text-transform: uppercase; }
+
+  .plate.bigplate { height: 88px; max-width: 260px; margin: 0 auto 14px; }
+  .bigplate::after { box-shadow: 0 68px 0 #9aa0ab; }
+  .bigplate .eu { width: 42px; }
+  .bigplate .eu svg { width: 28px; height: 28px; }
+  .bigplate .eu span { font-size: 13px; }
+  .bigplate .code { font-size: 44px; }
+
+  .mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+  .mini .plate { height: 46px; border-width: 2px; box-shadow: 0 3px 6px rgba(0,0,0,.3); }
+  .mini .plate::after { display: none; }
+  .mini .eu { width: 23px; padding: 4px 0 3px; }
+  .mini .eu svg { width: 15px; height: 15px; }
+  .mini .eu span { font-size: 7px; }
+  .mini .code { font-size: 20px; letter-spacing: 1px; }
+
+  /* ---------- Medallas ---------- */
+  .sec { margin: 18px 2px 8px; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,.8); font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+  .mcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 10px; border-radius: 18px; background: rgba(25,0,0,.38); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .mcard:active { transform: scale(.98); }
+  .mcard.got { background: linear-gradient(135deg, rgba(255,212,0,.3), rgba(255,157,0,.18)); border-color: rgba(255,212,0,.75); }
+  .micon { font-size: 34px; width: 54px; height: 54px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(0,0,0,.3); filter: grayscale(1); opacity: .5; }
+  .got .micon { filter: none; opacity: 1; background: radial-gradient(circle, rgba(255,255,255,.4), rgba(0,0,0,.25)); box-shadow: 0 0 14px rgba(255,212,0,.65); }
+  .mbody { flex: 1; min-width: 0; }
+  .mbody b { display: block; font-size: 16px; }
+  .mbody span { font-size: 12px; opacity: .8; }
+  .mbar { height: 6px; border-radius: 4px; background: rgba(0,0,0,.4); margin-top: 7px; overflow: hidden; }
+  .mbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ffd400, #ff9d00); }
+  .mcount { font-weight: 800; font-size: 15px; }
+  .got .mcount { color: #ffd400; }
+
+  /* ---------- Botón añadir ---------- */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(180deg, transparent, rgba(30,3,3,.8)); pointer-events: none; }
+  #fabAdd { position: fixed; bottom: calc(22px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; height: 62px; padding: 0 26px 0 10px; border-radius: 31px; border: 2px solid rgba(255,255,255,.85); color: #fff; font-size: 19px; font-weight: 700; background: linear-gradient(180deg, #1a55e0, #0a2f95); box-shadow: 0 10px 24px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.35); }
+  #fabAdd i { width: 42px; height: 42px; border-radius: 50%; background: #ffd400; color: #0a2f95; font-style: normal; font-size: 30px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  #fabAdd:active { transform: translateX(-50%) scale(.96); }
+
+  /* ---------- Ventanas ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15,0,0,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .overlay:not(.hidden) .sheet { animation: rise .35s cubic-bezier(.2,.9,.3,1.15); }
+  @keyframes rise { from { transform: translateY(40px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  .sheet { width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto; padding: 24px 20px; border-radius: 26px; text-align: center; color: #1a1a2e; background: rgba(250,250,253,.97); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  .sheet h2 { margin: 0 0 14px; font-size: 22px; }
+  .sheet .bar { background: #dfe3ee; }
+  .sub { font-size: 14px; color: #4a4f66; margin-bottom: 12px; }
+  .kicker { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: #b36b00; font-weight: 800; margin: 6px 0; }
+  .flag { font-size: 76px; line-height: 1.1; }
+  .medalfx { font-size: 88px; line-height: 1.1; filter: drop-shadow(0 0 18px rgba(255,190,0,.85)); animation: medalpop .8s cubic-bezier(.2,.9,.3,1.4); }
+  .medalfx.small { font-size: 60px; }
+  .medalfx.locked { filter: grayscale(1); opacity: .45; animation: none; }
+  @keyframes medalpop { 0% { transform: scale(.2) rotate(-40deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .big { font-size: 20px; font-weight: 600; margin: 8px 0 18px; }
+  input[type=text] { width: 100%; padding: 14px; font-size: 28px; font-weight: 700; text-align: center; letter-spacing: 4px; text-transform: uppercase; border: 2px solid #ccd3e6; border-radius: 16px; margin-bottom: 12px; outline: none; background: #fff; }
+  input[type=text]:focus { border-color: #0a3fb5; box-shadow: 0 0 0 4px rgba(10,63,181,.15); }
+  .primary, .secondary, .danger { width: 100%; padding: 15px; font-size: 17px; font-weight: 700; border: none; border-radius: 16px; margin-top: 8px; }
+  .primary { background: linear-gradient(180deg, #1a55e0, #0a2f95); color: #fff; }
+  .secondary { background: #e4e8f2; color: #1a1a2e; }
+  .danger { background: linear-gradient(180deg, #d63a30, #a8201a); color: #fff; }
+  .error { color: #b3261e; margin: 2px 0 10px; font-weight: 700; }
+
+  .conf { position: fixed; top: -16px; width: 9px; height: 14px; z-index: 30; border-radius: 2px; animation: fall linear forwards; pointer-events: none; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+<div class='wall'></div>
+<div class='rail'></div>
+
+<div class='page'>
+  <header>
+    <div class='idtag'>RTB 2026 154-7 · 22G1</div>
+    <svg class='logo' viewBox='0 0 100 100' aria-label='Ratita con lupa'>
+      <circle cx='50' cy='50' r='48' fill='#fff' stroke='#222' stroke-width='3'/>
+      <path d='M18 70 Q4 74 10 84' stroke='#c98a8a' stroke-width='4' fill='none' stroke-linecap='round'/>
+      <ellipse cx='44' cy='62' rx='24' ry='18' fill='#9a9aa5'/>
+      <circle cx='60' cy='46' r='15' fill='#9a9aa5'/>
+      <circle cx='52' cy='32' r='9' fill='#f0b6c0' stroke='#9a9aa5' stroke-width='3'/>
+      <circle cx='66' cy='31' r='8' fill='#f0b6c0' stroke='#9a9aa5' stroke-width='3'/>
+      <circle cx='66' cy='45' r='2.5' fill='#111'/>
+      <circle cx='75' cy='52' r='3' fill='#e07a8a'/>
+      <circle cx='72' cy='64' r='11' fill='rgba(180,220,255,.5)' stroke='#8e1b1b' stroke-width='4'/>
+      <line x1='64' y1='72' x2='54' y2='84' stroke='#8e1b1b' stroke-width='5' stroke-linecap='round'/>
+    </svg>
+    <h1>Ratita<br>Buscadora</h1>
+  </header>
+
+  <!-- Cartel pintado en el contenedor: cambia aquí el texto -->
+  <section class='ad'>
+    <div class='truck'>🚛</div>
+    <div>
+      <div class='brand'>Ratita Express</div>
+      <div class='slogan'>Cargando países desde 2026. Del Báltico al Mediterráneo, sin perder ni una matrícula.</div>
+      <div class='small'>Transporte internacional · Servicio 24 h</div>
+    </div>
+  </section>
+
+  <div class='progress'>
+    <div class='ptxt'><span id='count'></span><span id='pct'></span></div>
+    <div class='bar'><div id='barfill'></div></div>
+  </div>
+
+  <nav class='tabs'>
+    <button id='tabPlates' class='on'>Matrículas</button>
+    <button id='tabMedals'>Medallas <b id='medalCount'></b></button>
+  </nav>
+
+  <!-- Vista de matrículas -->
+  <section id='viewPlates'>
+    <div class='chips' id='chips'></div>
+    <button class='tog' id='togMissing'>👀 Solo las que faltan</button>
+    <div class='catinfo hidden' id='catinfo'></div>
+    <div class='grid' id='grid'></div>
+    <p class='empty hidden' id='empty'></p>
+  </section>
+
+  <!-- Vista de medallas -->
+  <section id='viewMedals' class='hidden'>
+    <div class='sec'>Por dificultad</div>
+    <div id='medalsTier'></div>
+    <div class='sec'>Rutas especiales</div>
+    <div id='medalsExtra'></div>
+    <div class='sec'>Maestría</div>
+    <div id='medalsAll'></div>
+  </section>
+
+  <p class='stencil'>Max. gross 30.480 kg · Tare 2.200 kg · Cu. cap. 33,1 m³</p>
+</div>
+
+<div class='dock'></div>
+<button id='fabAdd'><i>+</i>Añadir matrícula</button>
+
+<!-- Ventana para escribir las letras -->
+<div class='overlay hidden' id='addBox' onclick='if(event.target===this)closeAll()'>
+  <div class='sheet'>
+    <h2>¿Qué letras has visto?</h2>
+    <input type='text' id='codeInput' placeholder='Ej: SK' maxlength='4' autocomplete='off' autocapitalize='characters'>
+    <div class='error' id='err'></div>
+    <button class='primary' id='acceptBtn'>Aceptar</button>
+    <button class='secondary' onclick='closeAll()'>Cancelar</button>
+  </div>
+</div>
+
+<!-- Resultado: has encontrado -->
+<div class='overlay hidden' id='foundBox'>
+  <div class='sheet'>
+    <div id='foundPlate'></div>
+    <div class='flag' id='foundFlag'></div>
+    <h2>¡Has encontrado!</h2>
+    <div class='big' id='foundText'></div>
+    <button class='primary' id='foundBtn'>Genial</button>
+  </div>
+</div>
+
+<!-- Ficha de una matrícula registrada -->
+<div class='overlay hidden' id='detailBox' onclick='if(event.target===this)closeAll()'>
+  <div class='sheet'>
+    <div id='detPlate'></div>
+    <div class='flag' id='detFlag'></div>
+    <div class='big' id='detText'></div>
+    <button class='danger' id='removeBtn'>Eliminar del registro</button>
+    <button class='secondary' onclick='closeAll()'>Cerrar</button>
+  </div>
+</div>
+
+<!-- Logro desbloqueado -->
+<div class='overlay hidden' id='medalBox'>
+  <div class='sheet'>
+    <div class='medalfx' id='mMedal'></div>
+    <div class='kicker'>¡Logro desbloqueado!</div>
+    <h2 id='mTitle'></h2>
+    <div class='big' id='mMsg'></div>
+    <button class='primary' id='mNext'>¡Genial!</button>
+    <button class='secondary' id='mSee'>Ver mis medallas</button>
+  </div>
+</div>
+
+<!-- Detalle de una categoría / medalla -->
+<div class='overlay hidden' id='catBox' onclick='if(event.target===this)closeAll()'>
+  <div class='sheet'>
+    <div class='medalfx small' id='cMedal'></div>
+    <h2 id='cTitle'></h2>
+    <div class='sub' id='cDesc'></div>
+    <div class='bar'><i id='cBar'></i></div>
+    <div class='sub' style='margin-top:8px' id='cCount'></div>
+    <div class='mini' id='cGrid'></div>
+    <button class='primary' id='cFilter'>Ver en la lista</button>
+    <button class='secondary' onclick='closeAll()'>Cerrar</button>
+  </div>
+</div>
+
+<!-- Ventana final -->
+<div class='overlay hidden' id='winBox'>
+  <div class='sheet'>
+    <div class='flag'>🏆</div>
+    <h2>¡Enhorabuena!</h2>
+    <div class='big'>Has completado todas las matrículas. Eres una crack observando por la ventanilla mientras viajas.</div>
+    <button class='primary' onclick='closeAll()'>Seguir viajando</button>
+  </div>
+</div>
+
+<script>
+// [código, país, bandera]
+const COUNTRIES = [
+  ['A','Austria','🇦🇹'],['AL','Albania','🇦🇱'],['AND','Andorra','🇦🇩'],['ARM','Armenia','🇦🇲'],['AZ','Azerbaiyán','🇦🇿'],
+  ['B','Bélgica','🇧🇪'],['BG','Bulgaria','🇧🇬'],['BIH','Bosnia y Herzegovina','🇧🇦'],['BY','Bielorrusia','🇧🇾'],
+  ['CH','Suiza','🇨🇭'],['CY','Chipre','🇨🇾'],['CZ','Chequia','🇨🇿'],['D','Alemania','🇩🇪'],['DK','Dinamarca','🇩🇰'],
+  ['E','España','🇪🇸'],['EST','Estonia','🇪🇪'],['F','Francia','🇫🇷'],['FIN','Finlandia','🇫🇮'],['FL','Liechtenstein','🇱🇮'],
+  ['GB','Reino Unido','🇬🇧'],['GE','Georgia','🇬🇪'],['GR','Grecia','🇬🇷'],['H','Hungría','🇭🇺'],['HR','Croacia','🇭🇷'],
+  ['I','Italia','🇮🇹'],['IRL','Irlanda','🇮🇪'],['IS','Islandia','🇮🇸'],['L','Luxemburgo','🇱🇺'],['LT','Lituania','🇱🇹'],
+  ['LV','Letonia','🇱🇻'],['M','Malta','🇲🇹'],['MC','Mónaco','🇲🇨'],['MD','Moldavia','🇲🇩'],['MK','Macedonia del Norte','🇲🇰'],
+  ['MNE','Montenegro','🇲🇪'],['N','Noruega','🇳🇴'],['NL','Países Bajos','🇳🇱'],['P','Portugal','🇵🇹'],['PL','Polonia','🇵🇱'],
+  ['RO','Rumanía','🇷🇴'],['RSM','San Marino','🇸🇲'],['RUS','Rusia','🇷🇺'],['S','Suecia','🇸🇪'],['SK','Eslovaquia','🇸🇰'],
+  ['SLO','Eslovenia','🇸🇮'],['SRB','Serbia','🇷🇸'],['TR','Turquía','🇹🇷'],['UA','Ucrania','🇺🇦'],['V','Ciudad del Vaticano','🇻🇦'],
+  ['XK','Kosovo','🇽🇰'],['MA','Marruecos','🇲🇦']
+];
+
+// ============================================================
+// CATEGORÍAS Y MEDALLAS (aquí puedes cambiar países, títulos y mensajes)
+// kind: 'tier' = dificultad (de más difícil a más fácil), 'extra' = ruta especial
+// ============================================================
+const CATEGORIES = [
+  { id:'epic', kind:'tier', chip:'🔴 Épicas', name:'Épicas', medal:'💎', title:'Leyenda de la carretera',
+    desc:'Las rarísimas: microestados y rincones casi imposibles de ver en un camión.',
+    msg:'Las más raras de Europa, ¡todas tuyas! Eres una leyenda de la carretera.',
+    codes:['FL','M','MC','RSM','V','XK'] },
+  { id:'hard', kind:'tier', chip:'🟠 Difíciles', name:'Difíciles', medal:'🥇', title:'Ojo de águila',
+    desc:'Países poco frecuentes en las carreteras; hay que tener mucha vista.',
+    msg:'Las difíciles también han caído. ¡Tienes ojo de águila!',
+    codes:['AL','ARM','AZ','BIH','BY','CY','GE','IS','MD','MK','MNE','RUS','SRB'] },
+  { id:'medium', kind:'tier', chip:'🟡 Medias', name:'Medias', medal:'🥈', title:'Copiloto experta',
+    desc:'Aparecen de vez en cuando si el viaje es largo.',
+    msg:'Todas las medias en el bolsillo. ¡Nada se te escapa por la ventanilla!',
+    codes:['A','AND','CH','DK','EST','FIN','GR','HR','IRL','LT','LV','MA','N','S','SK','SLO','TR','UA'] },
+  { id:'easy', kind:'tier', chip:'🟢 Fáciles', name:'Fáciles', medal:'🥉', title:'Primeros kilómetros',
+    desc:'Las que se ven en casi cualquier viaje.',
+    msg:'Has completado las fáciles. ¡Ya eres copiloto oficial!',
+    codes:['B','BG','CZ','D','E','F','GB','H','I','L','NL','P','PL','RO'] },
+
+  { id:'iberia', kind:'extra', chip:'☀️ Ibérica', name:'Península Ibérica', medal:'☀️', title:'Reina de la Península',
+    desc:'España, Portugal y Andorra.',
+    msg:'¡Península Ibérica completada! Jugando en casa.',
+    codes:['E','P','AND'] },
+  { id:'benelux', kind:'extra', chip:'🌷 Benelux', name:'Benelux', medal:'🌷', title:'Tulipán de ruta',
+    desc:'Bélgica, Países Bajos y Luxemburgo.',
+    msg:'¡Benelux completado! Tres países, un solo viaje.',
+    codes:['B','NL','L'] },
+  { id:'balticos', kind:'extra', chip:'🌲 Bálticos', name:'Países Bálticos', medal:'🌲', title:'Guardiana del Báltico',
+    desc:'Estonia, Letonia y Lituania.',
+    msg:'¡Los tres países bálticos son tuyos!',
+    codes:['EST','LV','LT'] },
+  { id:'nordicos', kind:'extra', chip:'❄️ Nórdicos', name:'Países Nórdicos', medal:'❄️', title:'Exploradora del Norte',
+    desc:'Dinamarca, Noruega, Suecia, Finlandia e Islandia.',
+    msg:'¡Todo el norte completado! Qué frío tan bonito.',
+    codes:['DK','N','S','FIN','IS'] },
+  { id:'balcanes', kind:'extra', chip:'⛰️ Balcanes', name:'Balcanes', medal:'⛰️', title:'Trotamundos de los Balcanes',
+    desc:'Eslovenia, Croacia, Bosnia, Serbia, Montenegro, Macedonia del Norte, Albania, Kosovo, Bulgaria, Rumanía y Grecia.',
+    msg:'¡Balcanes completados! Esa sí que es una ruta difícil.',
+    codes:['SLO','HR','BIH','SRB','MNE','MK','AL','XK','BG','RO','GR'] },
+  { id:'micro', kind:'extra', chip:'🔎 Microestados', name:'Microestados', medal:'🔎', title:'Cazadora de microestados',
+    desc:'Andorra, Liechtenstein, Mónaco, San Marino, Vaticano y Malta.',
+    msg:'¡Todos los microestados cazados! Eres un radar con patas.',
+    codes:['AND','FL','MC','RSM','V','M'] },
+  { id:'islas', kind:'extra', chip:'🏝️ Islas', name:'Países isla', medal:'🏝️', title:'Isleña viajera',
+    desc:'Reino Unido, Irlanda, Islandia, Chipre y Malta.',
+    msg:'¡Todas las islas completadas! Hasta los camiones cruzan en barco.',
+    codes:['GB','IRL','IS','CY','M'] },
+  { id:'caucaso', kind:'extra', chip:'🏔️ Cáucaso', name:'Cáucaso', medal:'🏔️', title:'Señora del Cáucaso',
+    desc:'Georgia, Armenia y Azerbaiyán.',
+    msg:'¡Cáucaso completado! Eso es vista de lince.',
+    codes:['GE','ARM','AZ'] },
+  { id:'alpes', kind:'extra', chip:'🎿 Alpes', name:'Alpes', medal:'🎿', title:'Alpinista de matrículas',
+    desc:'Austria, Suiza y Liechtenstein.',
+    msg:'¡Alpes completados! Directa a la cima.',
+    codes:['A','CH','FL'] },
+
+  { id:'all', kind:'special', chip:'🌍 Todas', name:'Todas las matrículas', medal:'🏆', title:'Crack de la ventanilla',
+    desc:'Completa todas las matrículas de la lista.',
+    msg:'', codes:null }
+];
+
+let seen = JSON.parse(localStorage.getItem('seenPlates') || '[]');
+let announced = JSON.parse(localStorage.getItem('announcedMedals') || 'null');
+let current = null;
+let fresh = null;
+let filter = 'all';
+let onlyMissing = false;
+let queue = [];
+
+function $(id) { return document.getElementById(id); }
+function save() { localStorage.setItem('seenPlates', JSON.stringify(seen)); }
+function saveAnnounced() { localStorage.setItem('announcedMedals', JSON.stringify(announced)); }
+function find(code) { return COUNTRIES.find(c => c[0] === code); }
+function byId(id) { return CATEGORIES.find(c => c.id === id); }
+function catCodes(cat) { return cat.codes || COUNTRIES.map(c => c[0]); }
+function countSeen(cat) { return catCodes(cat).filter(c => seen.includes(c)).length; }
+function isComplete(cat) { return countSeen(cat) === catCodes(cat).length; }
+
+// Anillo de 12 estrellas amarillas
+function ring() {
+  let s = '';
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    s += `<circle cx='${(10 + 7.5 * Math.sin(a)).toFixed(1)}' cy='${(10 - 7.5 * Math.cos(a)).toFixed(1)}' r='1.2' fill='#ffd400'/>`;
+  }
+  return `<svg viewBox='0 0 20 20'>${s}</svg>`;
+}
+
+// Sin registrar: franja sin letras y raya en el centro
+function plateHTML(code, has, cls) {
+  const stripe = has ? ring() + `<span>${code}</span>` : ring();
+  const center = has ? code : '—';
+  return `<div class='plate ${has ? '' : 'missing '}${cls || ''}'><div class='eu'>${stripe}</div><div class='code'>${center}</div></div>`;
+}
+
+// ---------- Pestañas ----------
+function setTab(tab) {
+  const plates = tab === 'plates';
+  $('viewPlates').classList.toggle('hidden', !plates);
+  $('viewMedals').classList.toggle('hidden', plates);
+  $('tabPlates').classList.toggle('on', plates);
+  $('tabMedals').classList.toggle('on', !plates);
+  window.scrollTo(0, 0);
+}
+
+// ---------- Filtros ----------
+function renderChips() {
+  const box = $('chips');
+  box.innerHTML = '';
+  const items = [{ id: 'all', chip: '🌍 Todas' }].concat(CATEGORIES.filter(c => c.kind !== 'special'));
+  for (const c of items) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (filter === c.id ? ' on' : '');
+    b.textContent = c.chip;
+    b.onclick = () => { filter = c.id; renderChips(); renderLibrary(); };
+    box.appendChild(b);
+  }
+}
+
+function syncToggle() {
+  $('togMissing').classList.toggle('on', onlyMissing);
+}
+
+// ---------- Biblioteca ----------
+function renderLibrary() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  const n = seen.length, t = COUNTRIES.length;
+  $('count').textContent = n + ' de ' + t + ' países vistos';
+  $('pct').textContent = Math.round(n / t * 100) + '%';
+  $('barfill').style.width = (n / t * 100) + '%';
+
+  const cat = byId(filter);
+  const codes = catCodes(cat);
+  const info = $('catinfo');
+  if (filter === 'all') {
+    info.classList.add('hidden');
+  } else {
+    const cn = countSeen(cat), ct = codes.length;
+    info.classList.remove('hidden');
+    info.innerHTML = `<div class='ctitle'>${cat.chip} · ${cn} de ${ct}${cn === ct ? ' ✔' : ''}</div><div class='bar'><i style='width:${cn / ct * 100}%'></i></div><div class='cdesc'>${cat.desc}</div>`;
+  }
+
+  let shown = 0;
+  for (const [code, name] of COUNTRIES) {
+    if (!codes.includes(code)) continue;
+    const has = seen.includes(code);
+    if (onlyMissing && has) continue;
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (has ? ' seen' : '') + (code === fresh ? ' fresh' : '');
+    cell.innerHTML = plateHTML(code, has) + `<p class='name'>${has ? name : 'Sin ver'}</p>`;
+    if (has) cell.onclick = () => openDetail(code);
+    grid.appendChild(cell);
+    shown++;
+  }
+  const empty = $('empty');
+  empty.classList.toggle('hidden', shown > 0);
+  empty.textContent = '¡No te falta ninguna de esta categoría! 🎉';
+  fresh = null;
+  renderMedals();
+}
+
+// ---------- Medallas ----------
+function medalCard(cat) {
+  const t = catCodes(cat).length, n = countSeen(cat), done = n === t;
+  const el = document.createElement('div');
+  el.className = 'mcard' + (done ? ' got' : '');
+  el.innerHTML = `<div class='micon'>${cat.medal}</div><div class='mbody'><b>${cat.title}</b><span>${cat.name}</span><div class='mbar'><i style='width:${n / t * 100}%'></i></div></div><div class='mcount'>${done ? '✔' : n + '/' + t}</div>`;
+  el.onclick = () => openCat(cat.id);
+  return el;
+}
+
+function renderMedals() {
+  const boxes = { tier: $('medalsTier'), extra: $('medalsExtra'), special: $('medalsAll') };
+  for (const k in boxes) boxes[k].innerHTML = '';
+  for (const cat of CATEGORIES) boxes[cat.kind].appendChild(medalCard(cat));
+  $('medalCount').textContent = CATEGORIES.filter(isComplete).length + '/' + CATEGORIES.length;
+}
+
+function openCat(id) {
+  const cat = byId(id), codes = catCodes(cat);
+  const n = countSeen(cat), t = codes.length, done = n === t;
+  closeAll();
+  $('cMedal').textContent = cat.medal;
+  $('cMedal').className = 'medalfx small' + (done ? '' : ' locked');
+  $('cTitle').textContent = cat.title;
+  $('cDesc').textContent = cat.name + ' · ' + cat.desc;
+  $('cBar').style.width = (n / t * 100) + '%';
+  $('cCount').textContent = done ? '¡Conseguida! ' + t + ' de ' + t : n + ' de ' + t + ' matrículas';
+  $('cGrid').innerHTML = COUNTRIES.filter(c => codes.includes(c[0])).map(c => `<div>${plateHTML(c[0], seen.includes(c[0]))}</div>`).join('');
+  $('cFilter').onclick = () => {
+    filter = id;
+    onlyMissing = !done;
+    syncToggle();
+    renderChips();
+    renderLibrary();
+    setTab('plates');
+    closeAll();
+  };
+  $('catBox').classList.remove('hidden');
+}
+
+function checkNewMedals() {
+  for (const cat of CATEGORIES) {
+    if (isComplete(cat) && !announced.includes(cat.id)) {
+      announced.push(cat.id);
+      queue.push(cat.id);
+    }
+  }
+  saveAnnounced();
+}
+
+function nextMedal() {
+  closeAll();
+  const id = queue.shift();
+  if (!id) return;
+  const cat = byId(id);
+  if (cat.id === 'all') {
+    $('winBox').classList.remove('hidden');
+    confetti(140);
+    return;
+  }
+  $('mMedal').textContent = cat.medal;
+  $('mTitle').textContent = cat.title;
+  $('mMsg').textContent = cat.msg;
+  $('mNext').textContent = queue.length ? 'Siguiente logro' : '¡Genial!';
+  $('mNext').onclick = nextMedal;
+  $('mSee').onclick = () => { queue = []; closeAll(); setTab('medals'); };
+  $('medalBox').classList.remove('hidden');
+  confetti(60);
+}
+
+// ---------- Ventanas ----------
+function closeAll() {
+  for (const id of ['addBox', 'foundBox', 'detailBox', 'medalBox', 'catBox', 'winBox']) $(id).classList.add('hidden');
+}
+
+function openAdd() {
+  closeAll();
+  $('codeInput').value = '';
+  $('err').textContent = '';
+  $('addBox').classList.remove('hidden');
+  setTimeout(() => $('codeInput').focus(), 150);
+}
+
+function accept() {
+  const code = $('codeInput').value.trim().toUpperCase();
+  if (!code) { $('err').textContent = 'Escribe las letras de la matrícula.'; return; }
+  const country = find(code);
+  if (!country) {
+    $('err').textContent = 'Oh, lo siento, esta matrícula no coincide con ningún país.';
+    return;
+  }
+  const [, name, flag] = country;
+  const already = seen.includes(code);
+  if (!already) {
+    seen.push(code);
+    save();
+    fresh = code;
+    renderLibrary();
+    checkNewMedals();
+    confetti(30);
+  }
+  closeAll();
+  $('foundPlate').innerHTML = plateHTML(code, true, 'bigplate');
+  $('foundFlag').textContent = flag;
+  $('foundText').textContent = already ? 'Ya tenías ' + name + ' registrado.' : 'Has encontrado ' + name + ' (' + code + ')';
+  $('foundBox').classList.remove('hidden');
+  $('foundBtn').onclick = () => { closeAll(); nextMedal(); };
+}
+
+function openDetail(code) {
+  const [, name, flag] = find(code);
+  current = code;
+  $('detPlate').innerHTML = plateHTML(code, true, 'bigplate');
+  $('detFlag').textContent = flag;
+  $('detText').textContent = name + ' (' + code + ')';
+  $('detailBox').classList.remove('hidden');
+}
+
+function removeCurrent() {
+  seen = seen.filter(c => c !== current);
+  save();
+  // Si una categoría deja de estar completa, podrá volver a celebrarse
+  announced = announced.filter(id => isComplete(byId(id)));
+  saveAnnounced();
+  renderLibrary();
+  closeAll();
+}
+
+function confetti(n) {
+  const colors = ['#ffd400', '#1a55e0', '#ffffff', '#ff5a4d', '#34c759'];
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div');
+    d.className = 'conf';
+    d.style.left = Math.random() * 100 + 'vw';
+    d.style.background = colors[Math.floor(Math.random() * colors.length)];
+    d.style.animationDuration = (2 + Math.random() * 2.5) + 's';
+    d.style.animationDelay = (Math.random() * .6) + 's';
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 5500);
+  }
+}
+
+// ---------- Arranque ----------
+if (announced === null) {
+  // Primera vez con medallas: lo que ya estuviera completo no se vuelve a celebrar
+  announced = CATEGORIES.filter(isComplete).map(c => c.id);
+  saveAnnounced();
+}
+$('tabPlates').onclick = () => setTab('plates');
+$('tabMedals').onclick = () => setTab('medals');
+$('fabAdd').onclick = openAdd;
+$('acceptBtn').onclick = accept;
+$('removeBtn').onclick = removeCurrent;
+$('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') accept(); });
+$('togMissing').onclick = () => { onlyMissing = !onlyMissing; syncToggle(); renderLibrary(); };
+renderChips();
+renderLibrary();
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
